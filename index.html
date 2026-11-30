@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycelium</title>
+<link id="favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 8a6 5 0 0 1 12 0z' fill='%23b8875a'/%3E%3Crect x='6.5' y='8' width='3' height='6' rx='1' fill='%23e9dcc4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <span class="brand">Mycelium</span>
+    <span id="season"></span>
+    <span class="spacer"></span>
+    <button class="ghost" data-a="hide" title="Boss key: press Esc or ` (backtick)">Hide <kbd>Esc</kbd></button>
+  </header>
+  <main>
+    <section class="col" id="colL">
+      <div class="panel" id="res"></div>
+      <div class="panel" id="actions"></div>
+      <div class="panel" id="builds"></div>
+    </section>
+    <section class="col" id="colM">
+      <div class="panel netp"><canvas id="net"></canvas></div>
+      <div id="event"></div>
+      <div id="buffs"></div>
+      <div class="panel" id="log"></div>
+    </section>
+    <section class="col" id="colR">
+      <nav id="tabs"></nav>
+      <div class="panel" id="tab"></div>
+    </section>
+  </main>
+</div>
+<div id="boss" hidden></div>
+<div id="modal" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

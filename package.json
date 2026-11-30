@@ -1,0 +1,10 @@
+{
+  "name": "mycelium",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "sim": "node tools/sim.mjs 20 15 1",
+    "test": "node tools/browser-test.cjs"
+  }
+}
