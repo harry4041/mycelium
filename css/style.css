@@ -50,9 +50,20 @@ main { display: grid; grid-template-columns: minmax(270px, 1fr) minmax(320px, 1.
 .bar.terr > i { background: var(--spore); }
 .full { grid-column: 1 / -1; }
 
+/* goal + advice */
+.goalp { border-color: var(--accent); }
+.goalp .gt { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+.goalp .note { margin: 6px 0 0; }
+.bar.goal > i { background: var(--good); }
+.adv { color: var(--sugar); font-size: 12px; white-space: pre-line; margin-top: 6px; }
+.adv:empty { display: none; }
+.how p { margin: 0 0 8px; }
+#modal .box { max-height: 90vh; overflow-y: auto; }
+
 /* actions */
 .acts { display: flex; gap: 8px; flex-wrap: wrap; }
-.acts .big { flex: 1; padding: 10px; font-weight: 600; position: relative; }
+.acts .big { flex: 1; padding: 9px 10px; font-weight: 600; position: relative; }
+.acts .big small { display: block; font-weight: 400; font-size: 11px; color: var(--dim); font-family: var(--mono); margin-top: 2px; }
 .pop { position: fixed; pointer-events: none; color: var(--good); font: 600 12px var(--mono); animation: pop .9s ease-out forwards; }
 @keyframes pop { to { transform: translateY(-34px); opacity: 0; } }
 .hint { color: var(--faint); font-size: 11px; margin-top: 6px; }

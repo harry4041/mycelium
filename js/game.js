@@ -198,7 +198,7 @@ export function tick(dt) {
         S.deathT = 0; S.trees--; S.dead++; S.st.treesDied++;
         const burst = 400 + lc * 0.5;
         S.litter += burst;
-        log(`A tree has died. Its wood floods you with ${fmt(burst)} litter.`, 'bad');
+        log(`A tree has died. Its wood rots into ${fmt(burst)} leaves for you to eat.`, 'bad');
       }
     } else S.deathT = 0;
   } else if (S.health < 80) S.health = Math.min(80, S.health + dt);
@@ -265,7 +265,7 @@ export function tick(dt) {
 
 function checks() {
   for (const s of STORY) if (!S.seen[s.id] && s.when(S)) { S.seen[s.id] = 1; log(s.text, 'story'); }
-  for (const a of ACHIEVEMENTS) if (!S.ach[a.id] && a.test(S)) { S.ach[a.id] = 1; log(`Achievement: ${a.name} (+1% all production)`, 'ach'); }
+  for (const a of ACHIEVEMENTS) if (!S.ach[a.id] && a.test(S)) { S.ach[a.id] = 1; log(`Achievement: ${a.name} (everything +1%)`, 'ach'); }
 }
 
 // ---------------------------------------------------------------- spending
@@ -361,7 +361,7 @@ export function act(a, v) {
       const p = PROJECTS.find(x => x.id === v);
       if (!p || !projVisible(p) || !canPay(p.cost)) return;
       pay(p.cost); S.p[p.id] = true;
-      log(`Learned: ${p.name}.`, 'proj');
+      log(`Upgrade: ${p.name}.`, 'proj');
       if (p.final) { S.won = true; S.gen.wins++; log('The last spores rise past the clouds, past the blue, into the dark. Somewhere, a long way off, is another wet world.', 'story'); }
       return;
     }
@@ -388,7 +388,7 @@ export function act(a, v) {
       const carry = { gen: S.gen, ach: S.ach, opt: S.opt, st: S.st, auto: S.auto };
       carry.gen.g += g; carry.gen.total += g; carry.gen.runs++;
       S = fresh(carry);
-      log(`You sporulate. ${g} genome carried into the next life.`, 'story');
+      log(`You release your spores and start a new life with +${g} DNA.`, 'story');
       return g;
     }
   }

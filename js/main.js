@@ -3,6 +3,7 @@ import * as G from './game.js';
 import { render, modal, pop, arm, invalidate, setExport } from './ui.js';
 import { initNet, drawNet, themeChanged } from './net.js';
 import { initBoss, toggleBoss, bossShown, setTabLook } from './boss.js';
+import { HOW_TO } from './goals.js';
 
 let store;
 try { store = window.localStorage; store.getItem('x'); } catch { store = { getItem: () => null, setItem: () => { } }; }
@@ -27,12 +28,13 @@ if (had) {
   const away = (Date.now() - G.S.t) / 1000;
   const r = G.catchUp(away);
   if (r) {
-    const parts = [['nutrients', r.n], ['sugar', r.s], ['insight', r.i], ['spores', r.sp]].filter(x => x[1] >= 1).map(x => `<div class="kv"><span class="k">${x[0]}</span><span class="v">+${G.fmt(x[1])}</span></div>`).join('');
-    modal(`<h2>While you were away</h2><p class="note">${G.fmtTime(r.away)} passed. You grew for ${G.fmtTime(r.sim)}.</p>${parts}<div class="kv"><span class="k">hyphae</span><span class="v">+${G.fmtLen(Math.max(0, r.hy))}</span></div>`);
+    const parts = [['food', r.n], ['sugar', r.s], ['knowledge', r.i], ['spores', r.sp]].filter(x => x[1] >= 1).map(x => `<div class="kv"><span class="k">${x[0]}</span><span class="v">+${G.fmt(x[1])}</span></div>`).join('');
+    modal(`<h2>While you were away</h2><p class="note">${G.fmtTime(r.away)} passed. You grew for ${G.fmtTime(r.sim)}.</p>${parts}<div class="kv"><span class="k">network</span><span class="v">+${G.fmtLen(Math.max(0, r.hy))}</span></div>`);
   }
 } else {
   G.log('A single spore, warm and wet, splits its coat.', 'story');
   G.S.seen.start = 1;
+  modal(HOW_TO);
 }
 
 // simulation: fixed real-time steps, robust to background-tab throttling
@@ -68,6 +70,7 @@ document.addEventListener('click', e => {
   if (el.tagName === 'LABEL') e.preventDefault();
   switch (a) {
     case 'hide': toggleBoss(true); return;
+    case 'help': modal(HOW_TO); return;
     case 'tab': G.S.opt.tab = v; break;
     case 'closeModal': modal(null); return;
     case 'theme': setTheme(v); invalidate(); break;

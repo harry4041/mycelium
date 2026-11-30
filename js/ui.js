@@ -6,10 +6,11 @@ import {
   BUILD, PROJECTS, SITES, MUTATIONS, ACHIEVEMENTS, SEASONS, SEASON_LEN, BUFFS, EVENTS,
   MILESTONES, MILESTONE_FX, EARTH_LAND,
 } from './data.js';
+import { currentGoal, advice, SEASON_TEXT, GOALS } from './goals.js';
 
 const fmt = G.fmt;
 export const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const RES_NAME = { n: 'N', s: 'sugar', i: 'insight', sp: 'spores' };
+const RES_NAME = { n: 'food', s: 'sugar', i: 'knowledge', sp: 'spores' };
 const rate = x => (x >= 0 ? '+' : '') + fmt(x) + '/s';
 const pctTxt = x => (x * 100).toFixed(0) + '%';
 
@@ -51,7 +52,7 @@ const costStr = cost => Object.entries(cost).map(([k, v]) => `${fmt(v)} ${RES_NA
 // ---------------------------------------------------------------- header
 function header() {
   const S = G.S, m = G.R.m;
-  panel('season', `${m && m.forecast}`, () => `${V(() => SEASONS[G.S.season].name)} <span>${V(() => 'year ' + (G.S.st.years + 1) + ' · ' + G.fmtTime(SEASON_LEN - G.S.clock) + ' left')}</span>` +
+  panel('season', `${m && m.forecast}`, () => `<b>${V(() => SEASON_TEXT[G.S.season])}</b> <span>${V(() => 'Year ' + (G.S.st.years + 1) + ', ' + G.fmtTime(SEASON_LEN - G.S.clock) + ' left')}</span>` +
     (m && m.forecast ? ` <span>${V(() => '· next: ' + SEASONS[(G.S.season + 1) % 4].name)}</span>` : ''));
   void S;
 }
@@ -64,32 +65,35 @@ function resources() {
   panel('res', sig, () => {
     const row = (k, cls, v, r, title = '') => `<span class="k ${cls}" title="${esc(title)}">${k}</span><span class="v">${V(v)}</span><span class="rt"${r ? CL(() => r() < -1e-9, 'neg') : ''}>${r ? V(() => rate(r())) : ''}</span>`;
     let h = '<h3>Resources</h3><div class="res">';
-    h += row('Nutrients', '', () => fmt(G.S.n) + ' / ' + fmt(G.R.cap || 100), () => G.R.n || 0, 'Spent on growth. Storage is limited; sclerotia hold more.');
-    h += row('Litter', '', () => fmt(G.S.litter) + ' / ' + fmt(G.R.lc || 0), () => G.R.regen || 0, 'Dead leaves and wood. Your tips digest it into nutrients. Regrows faster with more reach.');
-    h += row('Hyphae', '', () => G.fmtLen(G.S.hy), () => G.R.up > 0 && G.S.n > 0 ? G.R.grow : 0, 'Total length of your threads. More hyphae = more reach = more litter, and more trees in reach.');
+    h += row('Food', '', () => fmt(G.S.n) + ' / ' + fmt(G.R.cap || 100), () => G.R.n || 0, 'Pays for growth. You can only store so much: Food stores hold more.');
+    h += row('Leaves', '', () => fmt(G.S.litter) + ' / ' + fmt(G.R.lc || 0), () => G.R.regen || 0, 'Dead leaves within reach of your network. Eating them gives food. A bigger network means more leaves fall.');
+    h += row('Network', '', () => G.fmtLen(G.S.hy), () => G.R.up > 0 && G.S.n > 0 ? G.R.grow : 0, 'How much ground you cover. Bigger = more leaves fall in reach, and more trees you can connect (one per 15 m).');
     if (show.s) h += row('Sugar', 'sugar', () => fmt(G.S.s), () => G.R.s || 0, 'Traded from trees for nutrients.');
-    if (show.i) h += row('Insight', 'ins', () => fmt(G.S.i), () => G.R.i || 0, 'What the network has learned. Pays for projects.');
-    if (show.sp) h += row('Spores', 'spore', () => fmt(G.S.sp), () => G.R.sp || 0, 'Released by fruiting bodies. Colonise new places with them.');
+    if (show.i) h += row('Knowledge', 'ins', () => fmt(G.S.i), () => G.R.i || 0, 'Earned by Root listeners. Buys upgrades.');
+    if (show.sp) h += row('Spores', 'spore', () => fmt(G.S.sp), () => G.R.sp || 0, 'Made by mushrooms. Spend them to colonise new places.');
     if (show.a) h += `<span class="k">Attention</span><span class="v">${V(() => fmt(G.S.attn))}</span><span class="rt">${V(() => G.S.attn > 100 ? 'trampled ×' + (100 / G.S.attn).toFixed(2) : '')}</span><div class="full">${BAR(() => G.S.attn / 100, 'attn')}</div>`;
     if (show.t) h += `<span class="k spore">Territory</span><span class="v">${V(() => G.fmtArea(G.S.terr))}</span><span class="rt">${V(() => (G.S.terr / EARTH_LAND * 100).toFixed(2) + '%')}</span><div class="full">${BAR(() => G.S.terr / EARTH_LAND, 'terr')}</div>`;
+    h += `<div class="full adv">${V(() => advice(G.S, G.R).join('\n'))}</div>`;
     return h + '</div>';
   });
 }
 
 // ---------------------------------------------------------------- actions
-function hintText(S) {
-  if (S.b.tip === 0) return 'Click Digest to eat the leaf litter around you. When you have 8 N, grow a hyphal tip: it digests on its own.';
-  if (S.hy < 4) return 'Tips eat litter faster than it regrows. Extend your hyphae to reach more litter.';
-  if (!S.f.roots) return 'Rhizomorphs grow hyphae on their own. Keep spreading: something is down here with you.';
-  if (S.trees === 0) return 'A tree root is in reach. Open the Forest tab to connect it.';
-  return '';
-}
 function actions() {
-  const S = G.S, hint = hintText(S);
-  panel('actions', 'a' + hint, () => `<h3>Actions</h3><div class="acts">
-    <button class="big" data-a="dig">Digest ${V(() => '+' + fmt(digGain()) + ' N')}</button>
-    <button class="big" data-a="ext"${EN(() => G.S.n >= G.extendCost())}>Extend ${V(() => '+' + fmt(G.R.m ? G.R.m.extend : 1) + ' m · ' + fmt(G.extendCost()) + ' N')}</button>
-    </div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}`);
+  panel('actions', 'a', () => `<div class="acts">
+    <button class="big" data-a="dig" title="Eat some of the leaves in reach">Eat leaves<small>${V(() => '+' + fmt(digGain()) + ' food')}</small></button>
+    <button class="big" data-a="ext" title="Cover more ground, so more leaves fall in reach"${EN(() => G.S.n >= G.extendCost())}>Grow network<small>${V(() => '+' + fmt(G.R.m ? G.R.m.extend : 1) + ' m for ' + fmt(G.extendCost()) + ' food')}</small></button>
+    </div>`);
+}
+
+function goalPanel() {
+  const S = G.S, cg = currentGoal(S);
+  panel('goal', cg ? 'g' + cg.i : 'done' + S.won, () => {
+    if (!cg) return `<h3>Goal</h3><div class="gt">You won!</div><p class="note">Restart in the DNA tab to start a stronger new life, or keep playing.</p>`;
+    return `<h3>Goal <span class="r">${cg.i + 1} of ${GOALS.length}</span></h3><div class="gt">${esc(cg.g.text)}</div>
+      ${BAR(() => { const x = currentGoal(G.S); return x ? Math.min(1, Math.max(0, x.c) / x.t) : 1; }, 'goal')}
+      <p class="note">${esc(cg.g.why)}</p>`;
+  });
 }
 function digGain() {
   const m = G.R.m; if (!m) return 1;
@@ -106,13 +110,13 @@ function builds() {
   const autos = vis.map(b => (m.autos && m.autos[b.id] ? (S.auto[b.id] ? 'A' : 'a') : '-')).join('');
   const sig = vis.map(b => b.id).join(',') + '|' + autos + '|' + S.opt.buy;
   panel('builds', sig, () => {
-    let h = `<h3>Growth <span class="r qty">${[1, 10, 100, 'max'].map(q => `<button data-a="qty" data-v="${q}"${CL(() => G.S.opt.buy === q, 'on')}>${q === 'max' ? 'Max' : '×' + q}</button>`).join('')}</span></h3>`;
+    let h = `<h3>Buy <span class="r qty">${[1, 10, 100, 'max'].map(q => `<button data-a="qty" data-v="${q}"${CL(() => G.S.opt.buy === q, 'on')}>${q === 'max' ? 'Max' : '×' + q}</button>`).join('')}</span></h3>`;
     for (const b of vis) {
       const ms = MILESTONE_FX[b.id];
       h += `<div class="bld"><div class="nm">${esc(b.name)}<span class="c">${V(() => G.S.b[b.id])}</span></div>
         <div class="buy"><button data-a="buy" data-v="${b.id}"${EN(() => { const c = G.buyCount(b.id); return G.S[b.res] >= c.cost; })}>${V(() => { const c = G.buyCount(b.id); return (c.n > 1 ? '×' + c.n + ' ' : '') + fmt(c.cost) + ' ' + RES_NAME[b.res]; })}</button>
         ${m.autos && m.autos[b.id] ? `<label class="au" data-a="auto" data-v="${b.id}"><input type="checkbox" ${S.auto[b.id] ? 'checked' : ''} tabindex="-1"> auto</label>` : ''}</div>
-        <div class="d">${esc(b.desc)}${ms ? ` <span class="ms">${V(() => { const n = MILESTONES.find(x => x > G.S.b[b.id]); return n ? `Next ×2 at ${n}.` : ''; })}</span>` : ''}</div></div>`;
+        <div class="d">${esc(b.desc)}${ms ? ` <span class="ms">${V(() => { const n = MILESTONES.find(x => x > G.S.b[b.id]); return n ? `Output ×2 when you own ${n}.` : ''; })}</span>` : ''}</div></div>`;
     }
     return h;
   });
@@ -120,10 +124,10 @@ function builds() {
 
 // ---------------------------------------------------------------- tabs
 function tabList(S) {
-  const t = [['proj', 'Projects']];
+  const t = [['proj', 'Upgrades']];
   if (S.f.roots) t.push(['forest', 'Forest']);
   if (S.p.p_fruit) t.push(['spread', 'Spread']);
-  if (S.sites >= 1 || S.gen.runs > 0) t.push(['genome', 'Genome']);
+  if (S.sites >= 1 || S.gen.runs > 0) t.push(['genome', 'DNA']);
   t.push(['stats', 'Stats'], ['opt', 'Options']);
   return t;
 }
@@ -140,13 +144,13 @@ function tabProj(S) {
   const vis = PROJECTS.filter(p => G.projVisible(p));
   const owned = PROJECTS.filter(p => S.p[p.id]);
   panel('tab', 'proj|' + vis.map(p => p.id).join(',') + '|' + owned.length, () => {
-    let h = '<h3>Projects</h3>';
-    if (!vis.length) h += '<p class="note">Nothing new to learn right now. Keep growing.</p>';
+    let h = '<h3>Upgrades</h3>';
+    if (!vis.length) h += '<p class="note">No upgrades available right now. New ones appear as you grow.</p>';
     for (const p of vis) {
       h += `<div class="pj"><div class="nm">${esc(p.name)}</div><div class="d">${esc(p.desc)}</div><div class="cs">${esc(costStr(p.cost))}</div>
-        <button data-a="proj" data-v="${p.id}"${EN(() => G.canPay(p.cost))}>Learn</button></div>`;
+        <button data-a="proj" data-v="${p.id}"${EN(() => G.canPay(p.cost))}>Buy</button></div>`;
     }
-    if (owned.length) h += `<details class="owned"><summary>Learned (${owned.length})</summary>${owned.map(p => `<div><b>${esc(p.name)}</b>: ${esc(p.desc)}</div>`).join('')}</details>`;
+    if (owned.length) h += `<details class="owned"><summary>Bought (${owned.length})</summary>${owned.map(p => `<div><b>${esc(p.name)}</b>: ${esc(p.desc)}</div>`).join('')}</details>`;
     return h;
   });
 }
@@ -158,18 +162,18 @@ function tabForest(S) {
       <span class="k">Connected trees</span><span class="v">${V(() => G.S.trees + ' / ' + G.treeReach(G.R.m))}</span>
       <span class="k">Trees in the forest</span><span class="v">${V(() => G.forestSize(G.R.m) + (G.S.dead ? ` (${G.S.dead} regrowing)` : ''))}</span>
     </div>
-    <p class="note">You can reach one tree per 15 m of hyphae. Each tree drops leaves on you (more litter) and trades sugar for your nutrients.</p>
-    <div class="row"><button data-a="tree"${EN(() => G.S.trees < G.treeReach(G.R.m) && G.S.n >= G.treeCost())}>${V(() => 'Connect a tree · ' + fmt(G.treeCost()) + ' N')}</button>
+    <p class="note">You can reach one tree for every 15 m of network. Each connected tree sends you sugar, takes some of your food in return, and drops extra leaves on you.</p>
+    <div class="row"><button data-a="tree"${EN(() => G.S.trees < G.treeReach(G.R.m) && G.S.n >= G.treeCost())}>${V(() => 'Connect a tree for ' + fmt(G.treeCost()) + ' food')}</button>
     ${m.autos && m.autos.tree ? `<label class="au" data-a="auto" data-v="tree"><input type="checkbox" ${S.auto.tree ? 'checked' : ''} tabindex="-1"> auto-connect</label>` : ''}</div>
     <div class="sec"><h3>Trade <span class="r">${V(() => 'take ' + pctTxt(G.S.take))}</span></h3>
       <input type="range" min="0" max="1" step="0.01" value="${S.take}" data-a="take">
       <div class="scale"><span>Gentle</span><span>${V(() => 'safe up to ' + pctTxt(G.healPoint(G.R.m)))}</span><span>Greedy</span></div>
       <div class="kv" style="margin-top:8px">
         <span class="k">Sugar from trees</span><span class="v">${V(() => rate(G.R.s || 0))}</span>
-        <span class="k">Nutrients sent to trees</span><span class="v">${V(() => rate(-(G.R.treeN || 0)))}</span>
+        <span class="k">Food sent to trees</span><span class="v">${V(() => rate(-(G.R.treeN || 0)))}</span>
         <span class="k">Tree health</span><span class="v">${V(() => G.S.health.toFixed(0) + '% ' + (G.R.dh > 0.01 ? '▲' : G.R.dh < -0.01 ? '▼' : ''))}</span>
       </div>${BAR(() => G.S.health / 100, 'hp')}
-      <p class="note">Take more and you get more sugar for fewer nutrients, but past the safe point the trees sicken. A tree at 0% health dies within 15 s and rots into a feast of litter, and new trees take 90 s to grow. If you run out of nutrients the trees starve too.</p>
+      <p class="note">The slider sets how much sugar you take. More take = more sugar for less food, but above the safe point the trees get sick. A tree at 0% health dies (and rots into lots of leaves for you); a new one takes 90 s to grow. If you run out of food, the trees starve too.</p>
     </div>`);
   const r = document.querySelector('#tab input[data-a=take]');
   if (r && document.activeElement !== r && Math.abs(+r.value - S.take) > 0.005) r.value = S.take;
@@ -179,14 +183,14 @@ function tabSpread(S) {
   const m = G.R.m || {};
   panel('tab', `spread|${S.sites}|${!!m.farSites}|${!!S.p.p_global}`, () => {
     let h = `<h3>Attention <span class="r">${V(() => fmt(G.S.attn))}</span></h3>${BAR(() => G.S.attn / 100, 'attn')}
-      <p class="note">Fruiting bodies are visible. Attention rises with every mushroom and decays by 1% a second. Above 25, foragers come; above 40, scientists; above 70, fungicide. Above 100, people trample your caps and spore output falls.</p>`;
-    h += `<div class="sec"><h3>Colonies <span class="r">each colony: all production ×1.3</span></h3>`;
+      <p class="note">People notice mushrooms. More mushrooms = more attention (it fades by 1% a second). Above 25, foragers visit; above 40, scientists; above 70, farmers spray fungicide. Above 100, people trample your mushrooms and you make fewer spores.</p>`;
+    h += `<div class="sec"><h3>New places <span class="r">each one: everything ×1.3</span></h3>`;
     SITES.forEach((s, i) => {
       const done = i < S.sites, next = i === S.sites, locked = s.far && !m.farSites;
       if (i > S.sites + 2) return;
       h += `<div class="site ${done ? 'done' : ''}"><span class="nm">${esc(s.name)}<small>${esc(s.desc)}${s.attn ? ' Attention +' + s.attn * 100 + '%.' : ''}</small></span>`;
       if (done) h += '<span class="ok">✓</span>';
-      else if (next && locked) h += '<span class="note">needs Updraft timing</span>';
+      else if (next && locked) h += '<span class="note">needs Ride the wind</span>';
       else if (next) h += `<button data-a="site"${EN(() => G.S.sp >= s.cost)}>${fmt(s.cost)} spores</button>`;
       else h += `<span class="note">${fmt(s.cost)} spores</span>`;
       h += '</div>';
@@ -196,7 +200,7 @@ function tabSpread(S) {
       <span class="k">Territory</span><span class="v">${V(() => G.fmtArea(G.S.terr))}</span>
       <span class="k">Share of Earth's land</span><span class="v">${V(() => (G.S.terr / EARTH_LAND * 100).toFixed(3) + '%')}</span>
       <span class="k">Spreading</span><span class="v">${V(() => '+' + G.fmtArea(G.R.terr || 0) + '/s')}</span>
-      </div>${BAR(() => G.S.terr / EARTH_LAND, 'terr')}<p class="note">Spread speeds up with more spores per second (on a log scale) and with weather projects. Territory boosts all production.</p></div>`;
+      </div>${BAR(() => G.S.terr / EARTH_LAND, 'terr')}<p class="note">You spread faster the more spores you make each second, and with the weather upgrades. The more of the planet you cover, the more everything makes.</p></div>`;
     return h;
   });
 }
@@ -204,19 +208,19 @@ function tabSpread(S) {
 function tabGenome(S) {
   const sig = 'genome|' + MUTATIONS.map(u => S.gen.mut[u.id] | 0).join(',') + '|' + isArmed('spor') + '|' + S.sites;
   panel('tab', sig, () => {
-    let h = `<h3>Genome</h3><div class="kv">
-      <span class="k">Unspent genome</span><span class="v">${V(() => fmt(G.S.gen.g))}</span>
-      <span class="k">Bonus from unspent genome</span><span class="v">${V(() => '×' + (1 + 0.02 * G.S.gen.g).toFixed(2))}</span>
+    let h = `<h3>DNA</h3><div class="kv">
+      <span class="k">Unspent DNA</span><span class="v">${V(() => fmt(G.S.gen.g))}</span>
+      <span class="k">Bonus from unspent DNA</span><span class="v">${V(() => '×' + (1 + 0.02 * G.S.gen.g).toFixed(2))}</span>
       <span class="k">Lives lived</span><span class="v">${V(() => G.S.gen.runs + 1)}</span>
     </div>
-    <div class="sec"><h3>Sporulate</h3>
-      <p class="note">Release everything you are as spores and start again as a single cell. You keep your genome, mutations, achievements and settings; everything else resets. Each unspent genome gives +2% production; spend it on mutations instead if they help more.</p>
-      ${S.sites < 1 ? '<p class="note">Colonise at least one site first.</p>' : `<div class="row"><button data-a="spor"${EN(() => G.S.sites >= 1)}>${isArmed('spor') ? 'Click again to confirm' : V(() => 'Sporulate for ' + fmt(G.genomeGain(G.R.m)) + ' genome')}</button></div>`}
-    </div><div class="sec"><h3>Mutations</h3>`;
+    <div class="sec"><h3>Restart</h3>
+      <p class="note">Release all your spores and start a new life from one spore, earning DNA. You keep DNA, traits, achievements and settings; everything else resets. Each unspent DNA makes everything +2%; or spend it on traits below. You earn more DNA the more spores you made this life, and double if you won.</p>
+      ${S.sites < 1 ? '<p class="note">Colonise at least one new place first.</p>' : `<div class="row"><button data-a="spor"${EN(() => G.S.sites >= 1)}>${isArmed('spor') ? 'Click again to confirm' : V(() => 'Restart for ' + fmt(G.genomeGain(G.R.m)) + ' DNA')}</button></div>`}
+    </div><div class="sec"><h3>Traits (permanent)</h3>`;
     for (const u of MUTATIONS) {
       const l = S.gen.mut[u.id] | 0, max = l >= u.max;
-      h += `<div class="pj"><div class="nm">${esc(u.name)} <span class="cs">${l}/${u.max}</span></div><div class="d">${esc(u.desc)}</div><div class="cs">${max ? 'maxed' : u.cost(l) + ' genome'}</div>
-        ${max ? '' : `<button data-a="mut" data-v="${u.id}"${EN(() => G.S.gen.g >= u.cost(l))}>Mutate</button>`}</div>`;
+      h += `<div class="pj"><div class="nm">${esc(u.name)} <span class="cs">${l}/${u.max}</span></div><div class="d">${esc(u.desc)}</div><div class="cs">${max ? 'maxed' : u.cost(l) + ' DNA'}</div>
+        ${max ? '' : `<button data-a="mut" data-v="${u.id}"${EN(() => G.S.gen.g >= u.cost(l))}>Buy</button>`}</div>`;
     }
     return h + '</div>';
   });
@@ -229,15 +233,15 @@ function tabStats(S) {
     let h = `<h3>Stats</h3><div class="kv">
       ${st('Time this life', () => G.fmtTime(G.S.st.time))}
       ${st('Years this life', () => G.S.st.years)}
-      ${st('Nutrients digested', () => fmt(G.S.st.totN))}
+      ${st('Food eaten', () => fmt(G.S.st.totN))}
       ${st('Sugar earned', () => fmt(G.S.st.totS))}
-      ${st('Insight earned', () => fmt(G.S.st.totI))}
-      ${st('Spores released', () => fmt(G.S.st.totSp))}
+      ${st('Knowledge earned', () => fmt(G.S.st.totI))}
+      ${st('Spores made', () => fmt(G.S.st.totSp))}
       ${st('Trees that died', () => G.S.st.treesDied)}
       ${st('Events', () => G.S.st.events)}
       ${st('Clicks (all lives)', () => G.S.st.clicks)}
-      ${st('Production multiplier', () => '×' + fmt(G.R.m ? G.R.m.G : 1))}
-    </div><div class="sec"><h3>Achievements <span class="r">${n} / ${ACHIEVEMENTS.length} · +${n}% production</span></h3><div class="ach">`;
+      ${st('Everything multiplier', () => '×' + fmt(G.R.m ? G.R.m.G : 1))}
+    </div><div class="sec"><h3>Achievements <span class="r">${n} / ${ACHIEVEMENTS.length} · everything +${n}%</span></h3><div class="ach">`;
     for (const a of ACHIEVEMENTS) h += `<div class="${S.ach[a.id] ? 'got' : ''}" title="${esc(a.desc)}"><b>${esc(S.ach[a.id] ? a.name : '???')}</b>${esc(a.desc)}</div>`;
     return h + '</div></div>';
   });
@@ -288,7 +292,7 @@ function logPanel() {
 }
 
 export function render() {
-  header(); resources(); actions(); builds(); tabs(); eventCard(); buffs(); logPanel();
+  header(); goalPanel(); resources(); actions(); builds(); tabs(); eventCard(); buffs(); logPanel();
 }
 
 // ---------------------------------------------------------------- modal
